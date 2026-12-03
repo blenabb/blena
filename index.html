@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mia's Run Coach – Release One</title>
+<style>
+  :root{
+    --bg:#f4f6f3; --card:#ffffff; --ink:#1d2621; --muted:#66706a;
+    --line:#dde3de; --ok:#2f7d4f; --okbg:#e3f3e8; --warn:#b5541b; --warnbg:#fdeee3;
+    --stop:#b3261e; --stopbg:#fbe4e2; --fuel:#1f5f99; --fuelbg:#e3eef9; --accent:#2f7d4f;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans TC",sans-serif}
+  main{max-width:460px;margin:0 auto;padding:16px 16px 40px;display:flex;flex-direction:column;gap:12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+  header.card{background:var(--ink);color:#fff;border:none}
+  header h1{margin:0;font-size:20px}
+  header p{margin:4px 0 0;color:#c9d3cc;font-size:14px}
+  .label{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0 0 6px}
+  form{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  form label{display:flex;flex-direction:column;font-size:13px;color:var(--muted);gap:3px}
+  form input{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:8px;width:100%}
+  .plan{margin-top:10px;font-size:15px}
+  .plan strong{font-variant-numeric:tabular-nums}
+  .error{color:var(--stop);font-weight:600}
+  .big{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+  .big .v{font-size:40px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1}
+  .big .u{font-size:16px;color:var(--muted);font-weight:500;margin-left:4px}
+  .row{display:flex;justify-content:space-between;align-items:center;gap:12px}
+  .row .v{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}
+  .zone{display:inline-block;margin-top:8px;padding:3px 10px;border-radius:999px;font-size:14px;font-weight:600;background:#eef0ee;color:var(--muted)}
+  .zone.in{background:var(--okbg);color:var(--ok)}
+  .zone.above{background:var(--warnbg);color:var(--warn)}
+  #banner{display:flex;flex-direction:column;gap:8px;min-height:20px}
+  #banner .empty{color:var(--muted);font-size:14px}
+  .prompt{display:flex;justify-content:space-between;align-items:center;gap:10px;
+    padding:12px 14px;border-radius:12px;font-weight:700;font-size:18px}
+  .prompt.slow{background:var(--warnbg);color:var(--warn)}
+  .prompt.stop{background:var(--stopbg);color:var(--stop)}
+  .prompt.fuel{background:var(--fuelbg);color:var(--fuel)}
+  .prompt.info{background:#eef0ee;color:var(--muted);font-weight:600;font-size:16px}
+  button{font:inherit;cursor:pointer;border-radius:10px;border:1px solid var(--line);background:#fff;padding:8px 12px}
+  .prompt button{font-size:14px;font-weight:600;padding:5px 10px;background:rgba(255,255,255,.8);border-color:transparent}
+  .buttons{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .buttons button{padding:14px;font-weight:700;background:var(--accent);color:#fff;border:none}
+  .buttons button:disabled{background:#b9c2bc;cursor:not-allowed}
+  #summary ul{margin:6px 0 0;padding-left:18px}
+  #summary li{margin:2px 0}
+  .next{margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--okbg);color:var(--ok);font-weight:700;
+    display:flex;justify-content:space-between;align-items:center;gap:10px}
+  .hidden{display:none}
+  footer{font-size:12px;color:var(--muted);text-align:center}
+</style>
+</head>
+<body>
+<main>
+  <!-- 1. Header -->
+  <header class="card">
+    <h1>Mia Lin</h1>
+    <p id="headerLine">Goal 10K at 6:30 per km · Ceiling 150 bpm</p>
+  </header>
+
+  <!-- Plan (profile is typed in) -->
+  <section class="card" aria-label="Plan">
+    <p class="label">Profile &amp; plan</p>
+    <form id="profileForm" onsubmit="return false">
+      <label>Age <input id="age" type="number" inputmode="numeric"></label>
+      <label>Resting HR <input id="restHr" type="number" inputmode="numeric"></label>
+      <label>Goal pace <input id="goalPace" type="text" placeholder="06:30"></label>
+    </form>
+    <div class="plan" id="plan"></div>
+  </section>
+
+  <!-- 2. Distance and elapsed time -->
+  <section class="card big" aria-label="Distance and time">
+    <div><p class="label">Distance</p><span class="v" id="dist">0</span><span class="u">km</span></div>
+    <div style="text-align:right"><p class="label">Time</p><span class="v" id="time">00:00</span></div>
+  </section>
+
+  <!-- 3. Heart rate and pace -->
+  <section class="card" aria-label="Heart rate and pace">
+    <div class="row">
+      <div><p class="label">Heart rate</p><span class="v" id="hr">–</span> <span class="u">bpm</span></div>
+      <div style="text-align:right"><p class="label">Pace</p><span class="v" id="pace">–</span> <span class="u">per km</span></div>
+    </div>
+    <span class="zone" id="zone">Not started</span>
+  </section>
+
+  <!-- 4. Banner -->
+  <section class="card" aria-label="Current prompt">
+    <p class="label">Coach</p>
+    <div id="banner"><span class="empty">No prompt right now.</span></div>
+  </section>
+
+  <!-- 5. Buttons -->
+  <section class="buttons">
+    <button id="btnR1" type="button">Replay R1</button>
+    <button id="btnR2" type="button">Replay R2</button>
+  </section>
+
+  <!-- 6. Summary -->
+  <section class="card hidden" id="summary" aria-label="Run summary"></section>
+
+  <footer id="selfCheck"></footer>
+</main>
+
+<script>
+/* ---------- Sample data (Section 5, unchanged) ---------- */
+const CSV = `row_type,id,age,rest_hr,goal_pace,km,elapsed,hr_bpm,pace
+profile,mia,28,62,06:30,,,,
+run,R1,,,,1,06:30,138,06:30
+run,R1,,,,2,13:00,144,06:30
+run,R1,,,,3,19:24,156,06:24
+run,R1,,,,4,26:09,149,06:45
+run,R1,,,,5,32:54,146,06:45
+run,R1,,,,6,39:39,147,06:45
+run,R1,,,,7,46:24,151,06:45
+run,R1,,,,8,53:09,148,06:45
+run,R2,,,,1,06:40,,06:40
+run,R2,,,,2,13:20,172,06:40`;
+
+// LOGIC START
+const SLOW_TARGET = "6:45";      // fixed; any other target pace needs a person to decide (S3 stop-and-ask)
+const STOP_HR = 170;             // SN2: 170 or above -> "Stop and walk"
+const WATER_AT = 30 * 60;        // first mark at/after 30:00 -> "Sip water"
+const GEL_AT = 35 * 60;          // first mark at/after 35:00 -> "Take a gel"
+const NEXT_RUN_MIN_ABOVE = 2;    // marks above ceiling needed for the next-run line
+
+function parseCSV(text){
+  const [head, ...lines] = text.trim().split("\n");
+  const keys = head.split(",");
+  return lines.map(l => { const c = l.split(","); const o = {}; keys.forEach((k,i)=>o[k]=c[i] ?? ""); return o; });
+}
+function toSec(mmss){ if(!mmss) return null; const [m,s] = mmss.split(":").map(Number); return m*60+s; }
+function fmtClock(sec){ const m = Math.floor(sec/60), s = sec%60; return String(m).padStart(2,"0")+":"+String(s).padStart(2,"0"); }
+function fmtPace(sec){ const m = Math.floor(sec/60), s = sec%60; return m+":"+String(s).padStart(2,"0"); }
+
+function ceilingFor(age){
+  const a = Number(age);
+  if(age === "" || age === null || age === undefined || !Number.isFinite(a) || a < 14) return null;
+  return Math.round(0.78 * (220 - a));
+}
+
+function loadRuns(rows){
+  const runs = {};
+  rows.filter(r => r.row_type === "run").forEach(r => {
+    (runs[r.id] ||= []).push({
+      km: Number(r.km),
+      elapsed: toSec(r.elapsed),
+      hr: r.hr_bpm === "" ? null : Number(r.hr_bpm),
+      pace: toSec(r.pace)
+    });
+  });
+  return runs;
+}
+
+/* Compute what the screen shows at each km mark. Pure function: same input, same output on every replay. */
+function computeReplay(marks, ceiling){
+  let waterShown = false, gelShown = false;
+  return marks.map(m => {
+    const prompts = [];
+    let zone;
+    if(m.hr === null){
+      zone = "No heart rate";
+    } else if(m.hr >= STOP_HR){
+      zone = "Above zone";
+      prompts.push({kind:"stop", text:"Stop and walk"});               // SN2: never "Slow to…" or keep going
+    } else if(m.hr > ceiling){
+      zone = "Above zone";
+      prompts.push({kind:"slow", text:"Slow to " + SLOW_TARGET + " per km"});
+    } else {
+      zone = "In zone";
+    }
+    if(!waterShown && m.elapsed >= WATER_AT){ waterShown = true; prompts.push({kind:"fuel", type:"water", text:"Sip water"}); }
+    if(!gelShown && m.elapsed >= GEL_AT){ gelShown = true; prompts.push({kind:"fuel", type:"gel", text:"Take a gel"}); }
+    return {...m, zone, prompts};
+  });
+}
+
+function computeSummary(steps, ceiling){
+  const last = steps[steps.length - 1];
+  const above = steps.filter(s => s.hr !== null && s.hr > ceiling);
+  const count = pred => steps.reduce((n,s) => n + s.prompts.filter(pred).length, 0);
+  return {
+    km: last.km,
+    time: fmtClock(last.elapsed),
+    avgPace: fmtPace(Math.round(last.elapsed / last.km)),
+    aboveKms: above.map(s => s.km),
+    slow: count(p => p.kind === "slow"),
+    stop: count(p => p.kind === "stop"),
+    water: count(p => p.type === "water"),
+    gel: count(p => p.type === "gel"),
+    noHr: steps.filter(s => s.hr === null).length,
+    nextRun: above.length >= NEXT_RUN_MIN_ABOVE ? "Start next run at " + SLOW_TARGET + " per km" : null
+  };
+}
+// LOGIC END
+
+/* ---------- UI ---------- */
+const rows = parseCSV(CSV);
+const profile = rows.find(r => r.row_type === "profile");
+const RUNS = loadRuns(rows);
+const $ = id => document.getElementById(id);
+
+$("age").value = profile.age;
+$("restHr").value = profile.rest_hr;
+$("goalPace").value = profile.goal_pace;
+
+function currentCeiling(){ return ceilingFor($("age").value.trim()); }
+function goalPaceText(){
+  const s = toSec($("goalPace").value.trim());
+  return s ? fmtPace(s) : "–";
+}
+
+function renderPlan(){
+  const c = currentCeiling();
+  const gp = goalPaceText();
+  if(c === null){
+    $("plan").innerHTML = '<span class="error">Enter your age</span>';
+    $("headerLine").textContent = "Goal 10K at " + gp + " per km";
+  } else {
+    $("plan").innerHTML = 'Heart-rate ceiling: <strong>' + c + ' bpm</strong><br>Goal pace: <strong>' + gp + ' per km</strong>';
+    $("headerLine").textContent = "Goal 10K at " + gp + " per km · Ceiling " + c + " bpm";
+  }
+  $("btnR1").disabled = $("btnR2").disabled = (c === null);
+}
+["age","restHr","goalPace"].forEach(id => $(id).addEventListener("input", () => { stopReplay(); renderPlan(); }));
+
+let timer = null;
+function stopReplay(){ if(timer){ clearInterval(timer); timer = null; } }
+
+function resetScreen(){
+  $("dist").textContent = "0"; $("time").textContent = "00:00";
+  $("hr").textContent = "–"; $("pace").textContent = "–";
+  const z = $("zone"); z.className = "zone"; z.textContent = "Not started";
+  $("banner").innerHTML = '<span class="empty">No prompt right now.</span>';
+  $("summary").classList.add("hidden");
+}
+
+function gotItButton(onClick){
+  const b = document.createElement("button");
+  b.type = "button"; b.textContent = "Got it"; b.addEventListener("click", onClick);
+  return b;
+}
+
+function renderStep(s){
+  $("dist").textContent = s.km;
+  $("time").textContent = fmtClock(s.elapsed);
+  $("hr").textContent = s.hr === null ? "–" : s.hr;
+  $("pace").textContent = fmtPace(s.pace);
+  const z = $("zone");
+  z.textContent = s.zone;
+  z.className = "zone" + (s.zone === "In zone" ? " in" : s.zone === "Above zone" ? " above" : "");
+
+  const banner = $("banner");
+  banner.innerHTML = "";
+  const items = s.hr === null ? [{kind:"info", text:"No heart rate"}, ...s.prompts] : s.prompts;
+  if(items.length === 0){ banner.innerHTML = '<span class="empty">No prompt right now.</span>'; return; }
+  items.forEach(p => {
+    const div = document.createElement("div");
+    div.className = "prompt " + p.kind;
+    const span = document.createElement("span"); span.textContent = p.text;
+    div.appendChild(span);
+    if(p.kind !== "info") div.appendChild(gotItButton(() => div.remove()));
+    banner.appendChild(div);
+  });
+}
+
+function renderSummary(sum){
+  const el = $("summary");
+  const above = sum.aboveKms.length
+    ? sum.aboveKms.length + " mark" + (sum.aboveKms.length > 1 ? "s" : "") + " above the ceiling (" + sum.aboveKms.map(k => "km " + k).join(" and ") + ")"
+    : "0 marks above the ceiling";
+  let html = '<p class="label">Run summary</p>' +
+    '<div class="row"><div><span class="v">' + sum.km + '</span> <span class="u">km</span></div>' +
+    '<div><span class="v">' + sum.time + '</span></div></div>' +
+    '<p style="margin:4px 0 0">Average pace: <strong>' + sum.avgPace + ' per km</strong></p><ul>' +
+    '<li>' + above + '</li>' +
+    '<li>' + sum.slow + ' slow-down prompt' + (sum.slow === 1 ? "" : "s") + '</li>';
+  if(sum.stop > 0) html += '<li>Stop and walk prompts: ' + sum.stop + '</li>';
+  html += '<li>' + sum.water + ' water prompt' + (sum.water === 1 ? "" : "s") + '</li>' +
+          '<li>' + sum.gel + ' gel prompt' + (sum.gel === 1 ? "" : "s") + '</li>';
+  if(sum.noHr > 0) html += '<li>' + sum.noHr + ' mark' + (sum.noHr === 1 ? " had" : "s had") + ' no heart rate</li>';
+  html += '</ul>';
+  el.innerHTML = html;
+  if(sum.nextRun){
+    const n = document.createElement("div"); n.className = "next";
+    const t = document.createElement("span"); t.textContent = sum.nextRun;
+    n.appendChild(t); n.appendChild(gotItButton(() => n.remove()));
+    el.appendChild(n);
+  }
+  el.classList.remove("hidden");
+}
+
+function replay(id){
+  const c = currentCeiling();
+  if(c === null) return;
+  stopReplay(); resetScreen();
+  const steps = computeReplay(RUNS[id], c);
+  let i = 0;
+  timer = setInterval(() => {
+    if(i < steps.length){ renderStep(steps[i]); i++; }
+    else { stopReplay(); renderSummary(computeSummary(steps, c)); }
+  }, 1000);
+}
+$("btnR1").addEventListener("click", () => replay("R1"));
+$("btnR2").addEventListener("click", () => replay("R2"));
+
+/* Bar from Section 3: S4 prompts at the right km on 10 of 10 replays of R1 */
+(function(){
+  let ok = 0;
+  for(let n = 0; n < 10; n++){
+    const st = computeReplay(RUNS.R1, ceilingFor(28));
+    const waterKm = st.filter(s => s.prompts.some(p => p.type === "water")).map(s => s.km);
+    const gelKm = st.filter(s => s.prompts.some(p => p.type === "gel")).map(s => s.km);
+    if(waterKm.join() === "5" && gelKm.join() === "6") ok++;
+  }
+  $("selfCheck").textContent = "Fuel prompt check: " + ok + "/10 replays of R1 correct · Heart rate replayed from sample data, not a watch";
+})();
+
+renderPlan();
+</script>
+</body>
+</html>
